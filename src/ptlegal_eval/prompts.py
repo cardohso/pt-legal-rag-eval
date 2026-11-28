@@ -7,6 +7,7 @@ draft, used by the smoke test; it has not been tuned on anything.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 from ptlegal_eval.chunks import Chunk
 
@@ -35,21 +36,37 @@ SYSTEM_CLOSED_BOOK = (
 )
 
 
+@dataclass(frozen=True)
+class Prompt:
+    open_book: str  # conditions A and B
+    closed_book: str  # condition C
+
+
+# Every version ever used, in order. Never edit a version in place: add a new one and log it in
+# docs/PROMPT_LOG.md (tests check each version's hashes are logged).
+PROMPTS: dict[str, Prompt] = {"v0": Prompt(SYSTEM_OPEN_BOOK, SYSTEM_CLOSED_BOOK)}
+
+
 def render_context(chunks: Sequence[Chunk]) -> str:
     """The articles, in the order given, each under a heading with its number and epigraph."""
     return "\n\n".join(f"[Artigo {c.article} — {c.epigraph}]\n{c.text}" for c in chunks)
 
 
-def build_messages(question: str, chunks: Sequence[Chunk] | None) -> list[dict[str, str]]:
+def build_messages(
+    question: str, chunks: Sequence[Chunk] | None, version: str = PROMPT_VERSION
+) -> list[dict[str, str]]:
     """Chat messages for one question. `None` is closed book (condition C); an empty list is an
     open-book prompt with no articles, which is not the same thing."""
+    if version not in PROMPTS:
+        raise KeyError(f"unknown prompt version {version!r}; known: {sorted(PROMPTS)}")
+    prompt = PROMPTS[version]
     if chunks is None:
         return [
-            {"role": "system", "content": SYSTEM_CLOSED_BOOK},
+            {"role": "system", "content": prompt.closed_book},
             {"role": "user", "content": f"Pergunta: {question}"},
         ]
     user = f"Artigos do Código do Trabalho:\n\n{render_context(chunks)}\n\nPergunta: {question}"
     return [
-        {"role": "system", "content": SYSTEM_OPEN_BOOK},
+        {"role": "system", "content": prompt.open_book},
         {"role": "user", "content": user},
     ]

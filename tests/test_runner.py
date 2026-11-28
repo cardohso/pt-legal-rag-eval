@@ -192,3 +192,21 @@ def test_an_errored_item_may_be_retried_with_a_changed_prompt(tmp_path) -> None:
     run_items(ITEMS[:1], CONTEXTS, "amalia", "A", fail, out)
     summary = run_items(ITEMS[:1], {"g001": []}, "amalia", "A", echo, out)
     assert summary.generated == 1
+
+
+def test_the_prompt_version_decides_the_prompt_that_is_sent(tmp_path, monkeypatch) -> None:
+    from ptlegal_eval import prompts
+
+    alt = prompts.Prompt(open_book="Sistema alternativo.", closed_book="Fechado alternativo.")
+    monkeypatch.setitem(prompts.PROMPTS, "vtest", alt)
+    sent = []
+
+    def capture(messages):
+        sent.append(messages[0]["content"])
+        return echo(messages)
+
+    run_items(
+        ITEMS[:1], CONTEXTS, "amalia", "A", capture, tmp_path / "p.jsonl", prompt_version="vtest"
+    )
+    assert sent == ["Sistema alternativo."]
+    assert lines(tmp_path / "p.jsonl")[0]["prompt_version"] == "vtest"

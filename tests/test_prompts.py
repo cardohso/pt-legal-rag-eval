@@ -58,3 +58,29 @@ def test_every_prompt_version_in_code_is_logged_with_its_hashes() -> None:
     assert f"## {PROMPT_VERSION} " in log
     for text in (SYSTEM_OPEN_BOOK, SYSTEM_CLOSED_BOOK):
         assert hashlib.sha256(text.encode("utf-8")).hexdigest() in log
+
+
+def test_every_version_in_the_registry_is_logged_with_its_hashes() -> None:
+    import hashlib
+    from pathlib import Path
+
+    from ptlegal_eval.prompts import PROMPTS
+
+    log = (Path(__file__).resolve().parents[1] / "docs" / "PROMPT_LOG.md").read_text(
+        encoding="utf-8"
+    )
+    for version, prompt in PROMPTS.items():
+        assert f"## {version} " in log
+        for text in (prompt.open_book, prompt.closed_book):
+            assert hashlib.sha256(text.encode("utf-8")).hexdigest() in log, version
+
+
+def test_messages_use_the_requested_version_and_reject_unknown_ones() -> None:
+    import pytest
+
+    from ptlegal_eval.prompts import PROMPTS
+
+    assert build_messages("P?", CHUNKS, "v0") == build_messages("P?", CHUNKS)
+    assert build_messages("P?", CHUNKS, "v0")[0]["content"] == PROMPTS["v0"].open_book
+    with pytest.raises(KeyError, match="v9"):
+        build_messages("P?", CHUNKS, "v9")

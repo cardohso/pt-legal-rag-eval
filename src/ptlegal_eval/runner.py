@@ -71,7 +71,7 @@ def run_items(
         if (r := done.get((*mine, item["id"]))) is not None
         and r["error"] is None
         and r.get("prompt_sha256")
-        != _sha256(build_messages(item["question"], contexts[item["id"]]))
+        != _sha256(build_messages(item["question"], contexts[item["id"]], prompt_version))
     ]
     if stale:
         raise ValueError(
@@ -88,7 +88,7 @@ def run_items(
                 summary.skipped += 1
                 continue
             chunks = contexts[item["id"]]
-            messages = build_messages(item["question"], chunks)
+            messages = build_messages(item["question"], chunks, prompt_version)
             record: dict[str, Any] = {
                 "model": model_key,
                 "condition": condition,

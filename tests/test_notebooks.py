@@ -38,7 +38,13 @@ def test_cells_have_unique_ids_and_the_gate_precedes_any_model_work() -> None:
         assert len(ids) == len(set(ids)), path.name
         sources = ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code"]
         gate = next(i for i, s in enumerate(sources) if "ptlegal_eval.gpucheck" in s)
-        commands = ("ptlegal_eval.smoke run", "ptlegal_eval.probe", "ptlegal_eval.memladder")
+        commands = (
+            "ptlegal_eval.smoke run",
+            "ptlegal_eval.probe",
+            "ptlegal_eval.memladder",
+            "ptlegal_eval.retrieval_run",
+            "ptlegal_eval.devrun",
+        )
         work = next(i for i, s in enumerate(sources) if any(c in s for c in commands))
         assert gate < work, f"{path.name}: the hardware gate must come before model work"
         assert "raise RuntimeError" in sources[gate], "a failing `!` command does not stop Run All"
@@ -53,3 +59,10 @@ def test_every_notebook_starts_setup_in_kaggle_working() -> None:
 def test_the_probe_notebook_needs_no_dataset() -> None:
     text = (NOTEBOOKS[0].parent / "step6_probe.ipynb").read_text(encoding="utf-8")
     assert "chunks" not in text.lower().replace("no dataset is needed", "")
+
+
+def test_the_dev_notebook_clones_step_7_and_runs_dev_only() -> None:
+    text = (NOTEBOOKS[0].parent / "step7_dev_v0.ipynb").read_text(encoding="utf-8")
+    assert "step-7-prompts" in text and ".[retrieval]" in text
+    assert "ptlegal_eval.devrun run" in text and "test.jsonl" not in text
+    assert "hf_" not in text and "token" not in text.lower()
